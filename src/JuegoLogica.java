@@ -98,12 +98,59 @@ public class JuegoLogica {
         return reservas[reserva] == null;
     }
 
-    public boolean canMoveEntreColumnas(int origenCol, int destinoCol) {
+    /*public boolean canMoveEntreColumnas(int origenCol, int destinoCol) {
         if (origenCol < 0 || origenCol >= 8 || destinoCol < 0 || destinoCol >= 8) return false;
         Carta cartaOrigen = columnas[origenCol].obtenerFin();
         if (cartaOrigen == null) return false;
         Carta cartaDestino = columnas[destinoCol].obtenerFin();
         return puedeMoverEntreColumnas(cartaOrigen, cartaDestino);
+    }*/
+    public boolean canMoveEntreColumnas(int origenCol, int destinoCol) {
+        if (origenCol < 0 || origenCol >= 8 || destinoCol < 0 || destinoCol >= 8) return false;
+        ListaDobleCircular<Carta> origen = columnas[origenCol];
+        ListaDobleCircular<Carta> destino = columnas[destinoCol];
+
+        if (origen.estaVacia()) return false;
+
+        // contar reservas libres
+        int reservasLibres = 0;
+        for (Carta c : reservas) if (c == null) reservasLibres++;
+        int maxCartasMovibles = reservasLibres + 1;
+
+        // construir la secuencia descendente (desde el final hacia atrás)
+        NodoDoble<Carta> nodo = origen.getFin();
+        if (nodo == null) return false;
+
+        Carta actual = nodo.getDato();
+        java.util.List<Carta> bloque = new java.util.ArrayList<>();
+        bloque.add(actual);
+
+        NodoDoble<Carta> previo = nodo.getAnt();
+        while (bloque.size() < maxCartasMovibles && previo != null && previo != origen.getFin()) {
+            Carta cPrev = previo.getDato();
+            // Condición CORRECTA: la carta anterior debe ser EXACTAMENTE +1 en valor (descendente al visualizar)
+            if (cPrev.getPalo().equals(actual.getPalo()) && cPrev.getValor() == actual.getValor() + 1) {
+                bloque.add(0, cPrev); // añadimos al inicio para mantener orden de movimiento
+                actual = cPrev;
+                previo = previo.getAnt();
+            } else {
+                break;
+            }
+        }
+
+        // carta que quedará en la "base" del bloque (la primera que se colocará sobre destino)
+        Carta cartaBase = bloque.get(0);
+
+        // validar con destino
+        Carta topDestino = destino.obtenerFin();
+        if (topDestino == null) {
+            // si destino vacío: según tus reglas, normalmente solo reyes (13) pueden ir a columna vacía
+            return cartaBase.getValor() == 13;
+        } else {
+            // la carta base debe cumplir regla: mismo palo (según tu requerimiento) y valor = topDestino.valor - 1
+            return cartaBase.getPalo().equals(topDestino.getPalo())
+                    && cartaBase.getValor() == topDestino.getValor() - 1;
+        }
     }
 
     public boolean canMoveACeldaLibre(int columna) {
@@ -169,7 +216,7 @@ public class JuegoLogica {
     }
 
     // MÉTODOS DE MOVIMIENTO CORREGIDOS - solo guardan el estado después del movimiento
-    public boolean moverEntreColumnas(int origenCol, int destinoCol) {
+    /*public boolean moverEntreColumnas(int origenCol, int destinoCol) {
         if (!canMoveEntreColumnas(origenCol, destinoCol)) return false;
         Carta cartaOrigen = columnas[origenCol].obtenerFin();
 
@@ -178,6 +225,48 @@ public class JuegoLogica {
 
         guardarEstado(String.format("Mover %s de columna %d a columna %d",
                 cartaOrigen.toString(), origenCol + 1, destinoCol + 1));
+
+        verificarVictoria();
+        return true;
+    }*/
+    public boolean moverEntreColumnas(int origenCol, int destinoCol) {
+        if (!canMoveEntreColumnas(origenCol, destinoCol)) return false;
+
+        ListaDobleCircular<Carta> origen = columnas[origenCol];
+        ListaDobleCircular<Carta> destino = columnas[destinoCol];
+
+        // contar reservas libres
+        int reservasLibres = 0;
+        for (Carta c : reservas) if (c == null) reservasLibres++;
+        int maxCartasMovibles = reservasLibres + 1;
+
+        // formar bloque válido (descendente y mismo palo) — igual lógica que en canMove...
+        NodoDoble<Carta> nodo = origen.getFin();
+        Carta actual = nodo.getDato();
+        java.util.List<Carta> bloque = new java.util.ArrayList<>();
+        bloque.add(actual);
+
+        NodoDoble<Carta> previo = nodo.getAnt();
+        while (bloque.size() < maxCartasMovibles && previo != null && previo != origen.getFin()) {
+            Carta cPrev = previo.getDato();
+            if (cPrev.getPalo().equals(actual.getPalo()) && cPrev.getValor() == actual.getValor() + 1) {
+                bloque.add(0, cPrev);
+                actual = cPrev;
+                previo = previo.getAnt();
+            } else break;
+        }
+
+        int n = bloque.size(); // cuántas cartas vamos a mover (ya es <= maxCartasMovibles)
+
+        // eliminar las n últimas cartas del origen y añadirlas al destino en el mismo orden
+        java.util.List<Carta> cartasAMover = origen.eliminarUltimasCartas(n);
+        for (Carta c : cartasAMover) {
+            destino.insertarFin(c);
+        }
+
+        // guardar historial (si así lo haces en tu juego)
+        guardarEstado(String.format("Mover %d cartas de columna %d a columna %d: %s",
+                n, origenCol + 1, destinoCol + 1, cartasAMover.toString()));
 
         verificarVictoria();
         return true;

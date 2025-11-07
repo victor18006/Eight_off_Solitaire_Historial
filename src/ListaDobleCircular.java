@@ -282,4 +282,29 @@ public class ListaDobleCircular<T extends Comparable<T>> {
         actual.setAnt(nuevo);
         tamaño++;
     }
+
+    // Devuelve las últimas n cartas (sin removerlas) en orden natural (primera -> última)
+    public java.util.List<T> obtenerUltimasCartas(int n) {
+        java.util.List<T> cartas = new java.util.ArrayList<>();
+        if (estaVacia() || n <= 0) return cartas;
+
+        NodoDoble<T> actual = fin;
+        for (int i = 0; i < n && actual != null; i++) {
+            cartas.add(0, actual.getDato()); // añadimos al inicio para conservar orden
+            actual = actual.getAnt();
+            if (actual == fin) break; // seguridad si es circular
+        }
+        return cartas;
+    }
+
+    // Elimina y retorna las últimas n cartas (en orden): la lista resultante tiene la misma orden visual
+    public java.util.List<T> eliminarUltimasCartas(int n) {
+        java.util.List<T> cartas = new java.util.ArrayList<>();
+        if (estaVacia() || n <= 0) return cartas;
+
+        for (int i = 0; i < n && !estaVacia(); i++) {
+            cartas.add(0, eliminarFin()); // eliminarFin devuelve última; añadimos al inicio para mantener orden
+        }
+        return cartas;
+    }
 }
